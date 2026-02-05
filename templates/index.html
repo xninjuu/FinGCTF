@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Ermittlungsdashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <h1>Ermittlungsdashboard</h1>
+    <form method="post" action="{{ url_for('create_investigation') }}">
+      <label>Ziel (Domain oder IP)
+        <input name="target" required>
+      </label>
+      <label>Quelle
+        <input name="source_name" required>
+      </label>
+      <button type="submit">Ermittlung starten</button>
+    </form>
+
+    <h2>Letzte Ermittlungen</h2>
+    <ul>
+      {% for inv in investigations %}
+        <li><a href="{{ url_for('detail', investigation_id=inv.id) }}">#{{ inv.id }} {{ inv.target }} ({{ inv.target_type }})</a></li>
+      {% else %}
+        <li>Keine Einträge</li>
+      {% endfor %}
+    </ul>
+  </main>
+</body>
+</html>

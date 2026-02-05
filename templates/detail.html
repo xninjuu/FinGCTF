@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Ermittlung #{{ investigation.id }}</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <a href="{{ url_for('index') }}">Zurück</a>
+    <h1>Ermittlung #{{ investigation.id }} - {{ investigation.target }}</h1>
+
+    <p><a href="{{ url_for('export_data', investigation_id=investigation.id) }}">Alle Informationen extrahieren (CSV)</a></p>
+
+    <section>
+      <h2>Quellenprüfung / IP</h2>
+      <table>
+        <tr><th>IP</th><th>Quelle</th><th>Land</th><th>Stadt</th><th>Validation</th></tr>
+        {% for row in ip_records %}
+        <tr>
+          <td>{{ row.ip_address }}</td>
+          <td>{{ row.source_name }}</td>
+          <td>{{ row.country }}</td>
+          <td>{{ row.city }}</td>
+          <td>{{ row.validation_status }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Keine IP-Daten</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+
+    <section>
+      <h2>Whois</h2>
+      <table>
+        <tr><th>Domain</th><th>Registrar</th><th>Ablauf</th><th>Quelle</th><th>Validation</th></tr>
+        {% for row in whois_records %}
+        <tr>
+          <td>{{ row.domain }}</td>
+          <td>{{ row.registrar }}</td>
+          <td>{{ row.expires_date }}</td>
+          <td>{{ row.source_name }}</td>
+          <td>{{ row.validation_status }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Keine Whois-Daten</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+
+    <section>
+      <h2>Scan Import</h2>
+      <form method="post" action="{{ url_for('add_scan', investigation_id=investigation.id) }}">
+        <label>Scanner <input name="scanner" value="nmap"></label>
+        <label>Offene Ports (CSV) <input name="ports" placeholder="22,80,443"></label>
+        <label>Übersprungene Ports (CSV) <input name="skipped_ports" placeholder="25,3306"></label>
+        <button type="submit">Scan erfassen</button>
+      </form>
+      <ul>
+      {% for scan in scans %}
+        <li>Scan #{{ scan.id }} via {{ scan.scanner }} <a href="#" class="ports-link" data-scan="{{ scan.id }}">Ports anzeigen</a><pre id="scan-{{ scan.id }}"></pre></li>
+      {% else %}
+        <li>Keine Scans</li>
+      {% endfor %}
+      </ul>
+    </section>
+
+    <section>
+      <h2>Live Map</h2>
+      <div id="map"></div>
+    </section>
+
+    <section>
+      <h2>Log Protokolle</h2>
+      <table>
+        <tr><th>Zeit</th><th>Level</th><th>Event</th><th>Details</th></tr>
+        {% for row in logs %}
+        <tr><td>{{ row.created_at }}</td><td>{{ row.level }}</td><td>{{ row.event }}</td><td>{{ row.details }}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+  </main>
+
+<script>
+  const map = L.map('map').setView([20, 0], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const points = [
+    {% for row in ip_records if row.latitude and row.longitude %}
+      { lat: {{ row.latitude }}, lon: {{ row.longitude }}, ip: "{{ row.ip_address }}", source: "{{ row.source_name }}", status: "{{ row.validation_status }}" },
+    {% endfor %}
+  ];
+  points.forEach(p => {
+    L.marker([p.lat, p.lon]).addTo(map).bindPopup(`${p.ip} (${p.source}) - ${p.status}`);
+  });
+  if (points.length > 0) {
+    const group = L.featureGroup(points.map(p => L.marker([p.lat, p.lon])));
+    map.fitBounds(group.getBounds(), {padding: [20, 20]});
+  }
+
+  document.querySelectorAll('.ports-link').forEach(el => {
+    el.addEventListener('click', async (event) => {
+      event.preventDefault();
+      const scanId = el.dataset.scan;
+      const response = await fetch(`/scan/${scanId}/ports`);
+      const data = await response.json();
+      document.getElementById(`scan-${scanId}`).textContent = JSON.stringify(data, null, 2);
+    });
+  });
+</script>
+</body>
+</html>
